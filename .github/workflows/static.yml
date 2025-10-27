@@ -1,0 +1,290 @@
+<script type="module">
+    // Sistema de acesso direto sem email/senha
+    const loginContainer = document.getElementById('login-container');
+    const appContainer = document.getElementById('app-container');
+    const authForm = document.getElementById('auth-form');
+    const authTitle = document.getElementById('auth-title');
+    const authButton = document.getElementById('auth-button');
+    const authToggle = document.getElementById('auth-toggle');
+    const userIdDisplay = document.getElementById('user-id-display');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    // Remover os campos de email/senha e usar acesso direto
+    authForm.innerHTML = `
+        <div class="text-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">Bem-vindo ao Sistema</h2>
+            <p class="text-gray-600">Protocolos PSSR e ANS</p>
+        </div>
+        <div class="mb-6">
+            <label for="user-name" class="block text-sm font-medium text-gray-700 mb-2">Seu Nome</label>
+            <input type="text" id="user-name" name="user-name" required 
+                   class="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                   placeholder="Digite seu nome completo" maxlength="50">
+        </div>
+        <div class="mb-6">
+            <label for="user-role" class="block text-sm font-medium text-gray-700 mb-2">Função</label>
+            <select id="user-role" name="user-role" required 
+                    class="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="">Selecione sua função</option>
+                <option value="tecnico">Técnico</option>
+                <option value="engenheiro">Engenheiro</option>
+                <option value="supervisor">Supervisor</option>
+                <option value="operador">Operador</option>
+                <option value="outro">Outro</option>
+            </select>
+        </div>
+        <button type="submit" id="access-button" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition-all duration-300">
+            Acessar Sistema
+        </button>
+    `;
+
+    // Remover o link de cadastro já que não é mais necessário
+    authToggle.parentElement.classList.add('hidden');
+
+    // Processar acesso ao sistema
+    authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const userName = document.getElementById('user-name').value;
+        const userRole = document.getElementById('user-role').value;
+        
+        if (!userName || !userRole) {
+            showModal('Atenção', 'Por favor, preencha seu nome e função.');
+            return;
+        }
+        
+        if (userName.length < 2) {
+            showModal('Atenção', 'Por favor, digite seu nome completo.');
+            return;
+        }
+        
+        // Acesso concedido
+        const accessButton = document.getElementById('access-button');
+        accessButton.disabled = true;
+        accessButton.textContent = 'Entrando...';
+        
+        setTimeout(() => {
+            // Salvar dados do usuário localmente
+            const userData = {
+                name: userName,
+                role: userRole,
+                accessTime: new Date().toLocaleString('pt-BR'),
+                sessionId: 'session_' + Date.now()
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(userData));
+            
+            // Entrar no sistema
+            loginContainer.classList.add('hidden');
+            appContainer.classList.remove('hidden');
+            userIdDisplay.textContent = `${userName} (${getRoleDisplayName(userRole)})`;
+            logoutBtn.classList.remove('hidden');
+            
+            showModal('Bem-vindo!', `Acesso concedido para ${userName}`);
+            
+            // Inicializar a aplicação
+            initializeApp();
+        }, 1000);
+    });
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+        // Salvar log de saída
+        const userData = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        const sessionLog = {
+            user: userData.name,
+            role: userData.role,
+            loginTime: userData.accessTime,
+            logoutTime: new Date().toLocaleString('pt-BR'),
+            sessionId: userData.sessionId
+        };
+        
+        // Salvar histórico de sessões
+        let sessionHistory = JSON.parse(localStorage.getItem('sessionHistory') || '[]');
+        sessionHistory.push(sessionLog);
+        localStorage.setItem('sessionHistory', JSON.stringify(sessionHistory));
+        
+        // Limpar usuário atual
+        localStorage.removeItem('currentUser');
+        
+        // Voltar para tela de login
+        loginContainer.classList.remove('hidden');
+        appContainer.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        
+        // Limpar formulário
+        authForm.reset();
+        
+        showModal('Até logo!', 'Você saiu do sistema com sucesso.');
+    });
+
+    // Verificar se já está logado ao carregar a página
+    window.addEventListener('load', () => {
+        const currentUser = localStorage.getItem('currentUser');
+        
+        if (currentUser) {
+            const userData = JSON.parse(currentUser);
+            loginContainer.classList.add('hidden');
+            appContainer.classList.remove('hidden');
+            userIdDisplay.textContent = `${userData.name} (${getRoleDisplayName(userData.role)})`;
+            logoutBtn.classList.remove('hidden');
+            initializeApp();
+        }
+    });
+
+    // Função para obter nome display da função
+    function getRoleDisplayName(role) {
+        const roles = {
+            'tecnico': 'Técnico',
+            'engenheiro': 'Engenheiro',
+            'supervisor': 'Supervisor',
+            'operador': 'Operador',
+            'outro': 'Outro'
+        };
+        return roles[role] || 'Usuário';
+    }
+
+    // Sistema de Modal
+    function showModal(title, message) {
+        const modalBackdrop = document.getElementById('modal-backdrop');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+        
+        modalTitle.textContent = title;
+        modalMessage.textContent = message;
+        modalBackdrop.classList.remove('hidden');
+        
+        // Fechar modal
+        const closeModal = () => {
+            modalBackdrop.classList.add('hidden');
+        };
+        
+        modalCloseBtn.onclick = closeModal;
+        modalConfirmBtn.onclick = closeModal;
+        modalBackdrop.onclick = (e) => {
+            if (e.target === modalBackdrop) closeModal();
+        };
+    }
+
+    // Sistema de Abas
+    document.querySelectorAll('[data-tab]').forEach(button => {
+        button.addEventListener('click', () => {
+            const targetTab = button.getAttribute('data-tab');
+            
+            // Remover classe active de todos os botões
+            document.querySelectorAll('[data-tab]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Adicionar classe active ao botão clicado
+            button.classList.add('active');
+            
+            // Esconder todos os painéis
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.add('hidden');
+            });
+            
+            // Mostrar painel alvo
+            document.getElementById(targetTab).classList.remove('hidden');
+        });
+    });
+
+    // Dados dos checklists
+    const checklistData = {
+        roda: [
+            { id: 1, pergunta: "Verificar estado geral da estrutura", categoria: "Estrutura" },
+            { id: 2, pergunta: "Verificar sistema hidráulico", categoria: "Hidráulica" },
+            { id: 3, pergunta: "Verificar sistema elétrico", categoria: "Elétrica" },
+            { id: 4, pergunta: "Verificar pneus e rodas", categoria: "Rodagem" },
+            { id: 5, pergunta: "Verificar sistema de freios", categoria: "Segurança" },
+            { id: 6, pergunta: "Verificar iluminação e sinalização", categoria: "Segurança" },
+            { id: 7, pergunta: "Verificar documentação do equipamento", categoria: "Documentação" }
+        ],
+        lanca: [
+            { id: 1, pergunta: "Verificar estado da lança", categoria: "Estrutura" },
+            { id: 2, pergunta: "Verificar cilindros hidráulicos", categoria: "Hidráulica" },
+            { id: 3, pergunta: "Verificar cabos e cordas", categoria: "Cabos" },
+            { id: 4, pergunta: "Verificar sistema de controle", categoria: "Elétrica" }
+        ],
+        transportador: [
+            { id: 1, pergunta: "Verificar estrutura do transportador", categoria: "Estrutura" },
+            { id: 2, pergunta: "Verificar sistema de transmissão", categoria: "Transmissão" },
+            { id: 3, pergunta: "Verificar esteiras ou correias", categoria: "Componentes" }
+        ],
+        ans: [
+            { id: 1, pergunta: "Verificar documentação ANS", categoria: "Documentação" },
+            { id: 2, pergunta: "Verificar conformidade regulatória", categoria: "Conformidade" },
+            { id: 3, pergunta: "Verificar certificações", categoria: "Certificações" }
+        ]
+    };
+
+    // Inicializar a aplicação
+    function initializeApp() {
+        console.log('Sistema de Protocolos PSSR inicializado');
+        
+        // Inicializar checklists
+        initializeChecklists();
+        
+        // Configurar botões de finalizar
+        setupActionButtons();
+    }
+
+    // Inicializar checklists
+    function initializeChecklists() {
+        // Aqui você pode adicionar a lógica para carregar os checklists
+        console.log('Checklists inicializados para todas as abas');
+        
+        // Exemplo: Atualizar contadores
+        updateCounters('roda');
+        updateCounters('lanca');
+        updateCounters('transportador');
+        updateCounters('ans');
+    }
+
+    // Atualizar contadores
+    function updateCounters(tab) {
+        const totalElement = document.getElementById(`total-count-${tab}`);
+        if (totalElement) {
+            const totalItems = checklistData[tab]?.length || 0;
+            totalElement.textContent = totalItems;
+            
+            // Atualizar pendentes também
+            const pendenteElement = document.getElementById(`pendente-count-${tab}`);
+            if (pendenteElement) {
+                pendenteElement.textContent = totalItems;
+            }
+        }
+    }
+
+    // Configurar botões de ação
+    function setupActionButtons() {
+        // Botão de concluir PSSR Roda
+        const completeBtnRoda = document.getElementById('complete-btn-roda');
+        if (completeBtnRoda) {
+            completeBtnRoda.addEventListener('click', () => {
+                const userData = JSON.parse(localStorage.getItem('currentUser') || '{}');
+                showModal(
+                    'PSSR Concluído!', 
+                    `Protocolo Roda finalizado por ${userData.name}\nData: ${new Date().toLocaleString('pt-BR')}`
+                );
+            });
+        }
+
+        // Botão de gerar PDF Roda
+        const pdfBtnRoda = document.getElementById('pdf-btn-roda');
+        if (pdfBtnRoda) {
+            pdfBtnRoda.addEventListener('click', () => {
+                showModal('PDF', 'Funcionalidade de PDF será implementada em breve.');
+            });
+        }
+    }
+
+    // Também inicializar se já estiver logado
+    if (localStorage.getItem('currentUser')) {
+        initializeApp();
+    }
+
+    console.log('Sistema de acesso direto carregado!');
+</script>
